@@ -1,0 +1,150 @@
+# device-driver manifest for the Pms5003.
+#
+# This is the single source of truth for the register map. Edit it to match
+# your device's datasheet, then regenerate `src/registers.rs` with:
+#
+#     device-driver-cli -m device.yaml -o src/registers.rs -d Pms5003Registers
+#
+# (`cargo install device-driver-cli` if you don't have it.)
+
+config:
+  buffer_address_type: u8
+  command_address_type: u8
+  # Every multi-byte value on this device is big-endian.
+  default_byte_order: BE
+  # defmt impls on the generated types are gated behind the crate's `defmt`
+  # feature (see Cargo.toml).
+  defmt_feature: defmt
+
+ActiveModeRead:
+  type: buffer
+  access: RO
+  address: 0
+  description: >-
+    Measurement frames pushed by the sensor while it is in active mode. Framing
+    is decoded in `src/driver.rs`, not here.
+
+ChangeMode:
+  type: command
+  address: 0xE1
+  description: >-
+    Switch the sensor between passive and active reporting. The sensor echoes
+    the command back.
+  size_bits_in: 16
+  fields_in:
+    mode:
+      base: uint
+      start: 0
+      end: 16
+      description: Which reporting mode the sensor should use.
+      conversion:
+        name: Mode
+        description: Reporting mode of the sensor.
+        Passive: 0
+        Active: 1
+        Unknown: catch_all
+  size_bits_out: 16
+  fields_out:
+    mode:
+      base: uint
+      start: 0
+      end: 16
+      description: The mode the sensor echoed back.
+      conversion: Mode
+
+ReadInPassiveMode:
+  type: command
+  address: 0xE2
+  description: >-
+    Request a single measurement while in passive mode. The framing bytes and
+    checksum are stripped by the interface, so this field set covers only the
+    24 payload bytes.
+  size_bits_out: 192
+  fields_out:
+    pm1_0_standard:
+      base: uint
+      start: 176
+      end: 192
+      description: PM1.0 in ug/m3, CF=1 standard particle.
+    pm2_5_standard:
+      base: uint
+      start: 160
+      end: 176
+      description: PM2.5 in ug/m3, CF=1 standard particle.
+    pm10_standard:
+      base: uint
+      start: 144
+      end: 160
+      description: PM10 in ug/m3, CF=1 standard particle.
+    pm1_0_atmospheric:
+      base: uint
+      start: 128
+      end: 144
+      description: PM1.0 in ug/m3, atmospheric environment.
+    pm2_5_atmospheric:
+      base: uint
+      start: 112
+      end: 128
+      description: PM2.5 in ug/m3, atmospheric environment.
+    pm10_atmospheric:
+      base: uint
+      start: 96
+      end: 112
+      description: PM10 in ug/m3, atmospheric environment.
+    particles_0_3um:
+      base: uint
+      start: 80
+      end: 96
+      description: Particles above 0.3um in 0.1L of air.
+    particles_0_5um:
+      base: uint
+      start: 64
+      end: 80
+      description: Particles above 0.5um in 0.1L of air.
+    particles_1_0um:
+      base: uint
+      start: 48
+      end: 64
+      description: Particles above 1.0um in 0.1L of air.
+    particles_2_5um:
+      base: uint
+      start: 32
+      end: 48
+      description: Particles above 2.5um in 0.1L of air.
+    particles_5_0um:
+      base: uint
+      start: 16
+      end: 32
+      description: Particles above 5.0um in 0.1L of air.
+    particles_10um:
+      base: uint
+      start: 0
+      end: 16
+      description: Particles above 10um in 0.1L of air.
+
+SleepSet:
+  type: command
+  address: 0xE4
+  description: >-
+    Put the sensor to sleep or wake it up. The sensor echoes the command back.
+  size_bits_in: 16
+  fields_in:
+    wake:
+      base: uint
+      start: 0
+      end: 16
+      description: Whether the sensor should be running or asleep.
+      conversion:
+        name: PowerState
+        description: Whether the fan and laser diode are running.
+        Sleep: 0
+        Wake: 1
+        Unknown: catch_all
+  size_bits_out: 16
+  fields_out:
+    wake:
+      base: uint
+      start: 0
+      end: 16
+      description: The state the sensor echoed back.
+      conversion: PowerState
